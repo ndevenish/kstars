@@ -895,6 +895,67 @@ void TestPlaceholderPath::testRepeatedSequenceSignatureCount()
     }
 }
 
+void TestPlaceholderPath::testNightDate_data()
+{
+    QTest::addColumn<QDateTime>("dateTime");
+    QTest::addColumn<QString>("expected");
+
+    QTest::addRow("evening") << QDateTime(QDate(2026, 11, 10), QTime(21, 0, 0)) << "2026-11-10";
+    QTest::addRow("just before midnight") << QDateTime(QDate(2026, 11, 10), QTime(23, 59, 59)) << "2026-11-10";
+    QTest::addRow("midnight") << QDateTime(QDate(2026, 11, 11), QTime(0, 0, 0)) << "2026-11-10";
+    QTest::addRow("early morning") << QDateTime(QDate(2026, 11, 11), QTime(4, 30, 0)) << "2026-11-10";
+    QTest::addRow("just before noon") << QDateTime(QDate(2026, 11, 11), QTime(11, 59, 59)) << "2026-11-10";
+    QTest::addRow("noon") << QDateTime(QDate(2026, 11, 11), QTime(12, 0, 0)) << "2026-11-11";
+    QTest::addRow("new year morning") << QDateTime(QDate(2027, 1, 1), QTime(2, 0, 0)) << "2026-12-31";
+    QTest::addRow("leap day morning") << QDateTime(QDate(2028, 3, 1), QTime(5, 0, 0)) << "2028-02-29";
+}
+
+void TestPlaceholderPath::testNightDate()
+{
+    QFETCH(QDateTime, dateTime);
+    QFETCH(QString, expected);
+
+    QCOMPARE(Ekos::PlaceholderPath::nightDate(dateTime), expected);
+}
+
+void TestPlaceholderPath::testNightDateTag_data()
+{
+    QTest::addColumn<QString>("format");
+    QTest::addColumn<QString>("expectedTemplate");
+
+    QTest::addRow("N") << "/tmp/kstars/%N/%t_%T" << "/tmp/kstars/%1/M42_Light";
+    QTest::addRow("Nightdate") << "/tmp/kstars/%Nightdate/%t_%T" << "/tmp/kstars/%1/M42_Light";
+    QTest::addRow("in filename") << "/tmp/kstars/%t/%t_%N_%T" << "/tmp/kstars/M42/M42_%1_Light";
+}
+
+void TestPlaceholderPath::testNightDateTag()
+{
+    QFETCH(QString, format);
+    QFETCH(QString, expectedTemplate);
+
+    XMLEle *root = buildXML("60", "", "Light", "prefix", "M42", "0", "0", "0", "", format, "3");
+    Ekos::SequenceJob job(root, "M42");
+    delXMLEle(root);
+    auto placeholderPath = Ekos::PlaceholderPath();
+
+    // The night date may roll over at noon while the test runs, so accept either value
+    const QString before = Ekos::PlaceholderPath::nightDate(QDateTime::currentDateTime());
+    const QString filename = placeholderPath.generateSequenceFilename(job, true, true, 1, ".fits", "");
+    // The signature is used by the scheduler to count captured frames. It must contain the
+    // literal date, because the tag is meant for directory names, which cannot be a pattern.
+    const QString signature = placeholderPath.generateSequenceFilename(job, true, true, 1, "", "", false, true);
+    const QString after = Ekos::PlaceholderPath::nightDate(QDateTime::currentDateTime());
+
+    const QStringList results = {filename, signature};
+    for (const QString &result : results)
+    {
+        const QString withoutSuffix = result.left(result.lastIndexOf("_"));
+        QVERIFY2(withoutSuffix == expectedTemplate.arg(before) || withoutSuffix == expectedTemplate.arg(after),
+                 qPrintable(QString("\nExpected: %1\nObtained: %2\n").arg(expectedTemplate.arg(before), result)));
+    }
+    QVERIFY(filename.endsWith("_001.fits"));
+}
+
 void TestPlaceholderPath::cleanupTestCase()
 {
     QDir("/tmp/kstars").removeRecursively();

@@ -436,7 +436,8 @@ void FilterManager::refreshFilterPosition()
 bool FilterManager::setFilterPosition(uint8_t position, FilterPolicy policy)
 {
     // Position 1 to Max
-    if (position > m_ActiveFilters.count() || m_currentFilterPosition < 1 || position < 1)
+    if (position > m_ActiveFilters.count() || position < 1 ||
+            m_currentFilterPosition < 1 || m_currentFilterPosition > m_ActiveFilters.count())
         return false;
 
     m_Policy = policy;
@@ -482,7 +483,8 @@ void FilterManager::updateProperty(INDI::Property prop)
         if (state == FILTER_CHANGE)
             executeOperationQueue();
         // If filter is changed externally, record its current offset as the starting offset.
-        else if (state == FILTER_IDLE && m_ActiveFilters.count() >= m_currentFilterPosition)
+        else if (state == FILTER_IDLE && m_currentFilterPosition >= 1
+                 && m_ActiveFilters.count() >= m_currentFilterPosition)
             lastFilterOffset = m_ActiveFilters[m_currentFilterPosition - 1]->offset();
     }
 }

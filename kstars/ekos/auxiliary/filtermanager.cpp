@@ -436,7 +436,8 @@ void FilterManager::refreshFilterPosition()
 bool FilterManager::setFilterPosition(uint8_t position, FilterPolicy policy)
 {
     // Position 1 to Max
-    if (position > m_ActiveFilters.count() || m_currentFilterPosition < 1 || position < 1)
+    if (position > m_ActiveFilters.count() || position < 1 ||
+            m_currentFilterPosition < 1 || m_currentFilterPosition > m_ActiveFilters.count())
         return false;
 
     m_Policy = policy;

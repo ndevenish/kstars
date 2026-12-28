@@ -60,6 +60,12 @@ class TestPlaceholderPath : public QObject
 
         void testRepeatedSequenceSignatureCount();
 
+        void testNightDate_data();
+        void testNightDate();
+
+        void testNightDateTag_data();
+        void testNightDateTag();
+
         void cleanupTestCase();
 };
 

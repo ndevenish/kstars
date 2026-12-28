@@ -328,9 +328,9 @@ QString PlaceholderPath::generateFilenameInternal(const QMap<PathProperty, QVari
     QRegularExpressionMatch match;
     QRegularExpression
 #if defined(Q_OS_WIN)
-    re("(?<replace>\\%(?<name>(filename|f|Datetime|D|Type|T|exposure|e|exp|E|Filter|F|target|t|temperature|C|bin|B|gain|G|offset|O|iso|I|pierside|P|sequence|s|cameraname|c|opticaltrain|o))(?<level>\\d+)?)(?<sep>[_\\\\])?");
+    re("(?<replace>\\%(?<name>(filename|f|Datetime|D|Nightdate|N|Type|T|exposure|e|exp|E|Filter|F|target|t|temperature|C|bin|B|gain|G|offset|O|iso|I|pierside|P|sequence|s|cameraname|c|opticaltrain|o))(?<level>\\d+)?)(?<sep>[_\\\\])?");
 #else
-    re("(?<replace>\\%(?<name>(filename|f|Datetime|D|Type|T|exposure|e|exp|E|Filter|F|target|t|temperature|C|bin|B|gain|G|offset|O|iso|I|pierside|P|hostname|H|sequence|s|cameraname|c|opticaltrain|o))(?<level>\\d+)?)(?<sep>[_/])?");
+    re("(?<replace>\\%(?<name>(filename|f|Datetime|D|Nightdate|N|Type|T|exposure|e|exp|E|Filter|F|target|t|temperature|C|bin|B|gain|G|offset|O|iso|I|pierside|P|hostname|H|sequence|s|cameraname|c|opticaltrain|o))(?<level>\\d+)?)(?<sep>[_/])?");
 #endif
 
     while ((i = tempFormat.indexOf(re, i, &match)) != -1)
@@ -350,6 +350,12 @@ QString PlaceholderPath::generateFilenameInternal(const QMap<PathProperty, QVari
             }
             else
                 replacement = QDateTime::currentDateTime().toString("yyyy-MM-ddThh-mm-ss");
+        }
+        else if ((match.captured("name") == "Nightdate") || (match.captured("name") == "N"))
+        {
+            // Always the literal date, also for globs and signatures: the tag is meant for
+            // directory names, which cannot hold a regular expression.
+            replacement = nightDate(QDateTime::currentDateTime());
         }
         else if ((match.captured("name") == "Type") || (match.captured("name") == "T"))
         {
@@ -569,6 +575,13 @@ void PlaceholderPath::setGenerateFilenameSettings(const SequenceJob &job, QMap<P
         setPathProperty(pathPropertyMap, PP_OFFSET, job.currentOffset());
     else
         pathPropertyMap.remove(PP_OFFSET);
+}
+
+QString PlaceholderPath::nightDate(const QDateTime &dateTime)
+{
+    // Shift back by 12 hours so that every frame taken between noon and noon the next day
+    // gets the date on which the night started.
+    return dateTime.addSecs(-12 * 3600).date().toString("yyyy-MM-dd");
 }
 
 QStringList PlaceholderPath::remainingPlaceholders(const QString &filename)

@@ -8,6 +8,7 @@
 
 #include <lilxml.h>
 #include "indi/indistd.h"
+#include <QDateTime>
 #include <QDebug>
 #include <QFileInfo>
 #include <QHash>
@@ -131,6 +132,14 @@ class PlaceholderPath
          * @return a QStringList of the remaining placeholders
          */
         static QStringList remainingPlaceholders(const QString &filename);
+
+        /**
+         * @brief nightDate returns the observing night date used by the %N / %Nightdate tag
+         * @param dateTime the time the frame is saved
+         * @return the date of dateTime minus 12 hours as yyyy-MM-dd, so that all frames taken
+         * during one night, before and after midnight, share the same date
+         */
+        static QString nightDate(const QDateTime &dateTime);
 
         /**
          * @brief remainingPlaceholders provides a list of already existing fileIDs from passed sequence job

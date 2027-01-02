@@ -425,7 +425,13 @@ void CameraState::updateMFMountState(MeridianFlipState::MeridianFlipMountState s
         case MeridianFlipState::MOUNT_FLIP_NONE:
             // MF_NONE as external signal ignored so that re-alignment and guiding are processed first
             if (getMeridianFlipState()->getMeridianFlipStage() < MeridianFlipState::MF_COMPLETED)
+            {
                 updateMeridianFlipStage(MeridianFlipState::MF_NONE);
+                // The flip has been cancelled while it was running, e.g. by disabling meridian flips. There will be
+                // no MF_COMPLETED, so leave the flip state here in the same way.
+                if (m_CaptureState == CAPTURE_MERIDIAN_FLIP)
+                    setCaptureState(m_ContinueAction == CAPTURE_CONTINUE_ACTION_NONE ? CAPTURE_IDLE : CAPTURE_PAUSED);
+            }
             break;
 
         case MeridianFlipState::MOUNT_FLIP_PLANNED:

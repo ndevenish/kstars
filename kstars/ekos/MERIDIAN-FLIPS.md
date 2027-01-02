@@ -32,10 +32,9 @@ Once tracking resumes and the minimum flip duration has elapsed, Ekos
 checks the pier side. A change confirms success and clears the retry
 delay. If the side is unknown, Ekos logs that it assumes success.
 
-An unchanged side indicates failure. If the current retry delay is at
-most one hour, Ekos schedules another attempt in four minutes. Otherwise
-it logs that the delay is too long. All three outcomes can reach
-`MOUNT_FLIP_COMPLETED`, which ends the attempt without proving success.
+An unchanged side indicates failure, and Ekos schedules another attempt
+in four minutes. All three outcomes can reach `MOUNT_FLIP_COMPLETED`,
+which ends the attempt without proving success.
 
 ## 3. Recover and resume
 

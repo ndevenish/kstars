@@ -293,23 +293,12 @@ bool MeridianFlipState::checkMeridianFlip(dms lst)
 
                     if (flipFailed)
                     {
-                        if (getFlipDelayHrs() <= 1.0)
-                        {
-                            // Set next flip attempt to be 4 minutes in the future.
-                            // These depend on the assignment to flipDelayHrs above.
-                            constexpr double delayHours = 4.0 / 60.0;
-                            if (currentPosition.pierSide == ISD::Mount::PierSide::PIER_EAST)
-                                setFlipDelayHrs(rangeHA(ha + 12 + delayHours) - offset);
-                            else
-                                setFlipDelayHrs(ha + delayHours - offset);
-
-                            // check to stop an infinite loop, 1.0 hrs for now but should use the Ha limit
-                            appendLogText(i18n("meridian flip failed, retrying in 4 minutes"));
-                        }
-                        else
-                        {
-                            appendLogText(i18n("No successful Meridian Flip done, delay too long"));
-                        }
+                        // Set next flip attempt to be 4 minutes in the future, however long the flip is overdue.
+                        // Without a new delay the flip would be due again with the next position update.
+                        // ha is already adjusted to the pier side, see the calculation of hrsToFlip above.
+                        constexpr double delayHours = 4.0 / 60.0;
+                        setFlipDelayHrs(ha + delayHours - offset);
+                        appendLogText(i18n("meridian flip failed, retrying in 4 minutes"));
                         updateMFMountState(MOUNT_FLIP_COMPLETED);   // this will resume imaging and try again after the extra delay
                     }
                     else

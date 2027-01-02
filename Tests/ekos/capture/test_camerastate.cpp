@@ -33,6 +33,8 @@ class TestCameraState : public QObject
         void testFlipPossibleAfterError();
         void testFlipNotCompleted_data();
         void testFlipNotCompleted();
+        void testFailedFlipIsDelayed_data();
+        void testFailedFlipIsDelayed();
         void cleanupTestCase();
         void init();
         void cleanup();
@@ -602,6 +604,77 @@ void TestCameraState::testFlipNotCompleted()
 }
 
 // Resetting the jobs also resets the sequence that is sent to the clients, with a single notification
+void TestCameraState::testFailedFlipIsDelayed_data()
+{
+    QTest::addColumn<int>("pierSide");
+    QTest::addColumn<double>("ha");
+    QTest::newRow("west, just due") << int(ISD::Mount::PIER_WEST) << 0.1;
+    QTest::newRow("west, long overdue") << int(ISD::Mount::PIER_WEST) << 6.01;
+    // below the pole the flip is due at HA 12h
+    QTest::newRow("east, just due") << int(ISD::Mount::PIER_EAST) << 12.1;
+    QTest::newRow("east, long overdue") << int(ISD::Mount::PIER_EAST) << 18.01;
+}
+
+// The mount slews, but does not change the pier side: the next attempts must wait for 4 minutes each
+void TestCameraState::testFailedFlipIsDelayed()
+{
+    using Flip = Ekos::MeridianFlipState;
+    QFETCH(int, pierSide);
+    QFETCH(double, ha);
+    Options::setMinFlipDuration(20);
+
+    Ekos::CameraState camera;
+    auto flip = QSharedPointer<Flip>::create();
+    camera.setMeridianFlipState(flip);
+    flip->setMountConnected(true);
+    flip->setHasCaptureInterface(true);
+    flip->setEnabled(true);
+    flip->setMountParkStatus(ISD::PARK_UNPARKED);
+    flip->setMountStatus(ISD::Mount::MOUNT_TRACKING);
+    SkyPoint target(1.0, 30.0);
+    flip->setTargetPosition(&target);
+    int slews = 0;
+    connect(flip.data(), &Flip::slewTelescope, this, [&slews]()
+    {
+        ++slews;
+    });
+
+    auto *clock = KStarsData::Instance()->clock();
+    const KStarsDateTime start = clock->utc();
+    auto updateAt = [&](int seconds)
+    {
+        clock->setUTC(KStarsDateTime(start.addSecs(seconds)));
+        flip->updateTelescopeCoord(target, static_cast<ISD::Mount::PierSide>(pierSide),
+                                   dms((ha + seconds / 3600.0) * 15.0));
+    };
+
+    int seconds = 0;
+    for (int attempt = 1; attempt <= 3; attempt++)
+    {
+        // the flip is due and starts within a few updates
+        for (int i = 0; i < 5 && slews < attempt; i++)
+            updateAt(++seconds);
+        QCOMPARE(slews, attempt);
+        QCOMPARE(flip->getMeridianFlipMountState(), Flip::MOUNT_FLIP_RUNNING);
+
+        // the pier side is still the same after the minimal flip duration
+        seconds += 25;
+        updateAt(seconds);
+        QCOMPARE(flip->getMeridianFlipMountState(), Flip::MOUNT_FLIP_COMPLETED);
+
+        // no new attempt before the 4 minutes are over
+        for (int i = 0; i < 23; i++)
+        {
+            seconds += 10;
+            updateAt(seconds);
+            QCOMPARE(flip->getMeridianFlipMountState(), Flip::MOUNT_FLIP_NONE);
+        }
+        QCOMPARE(slews, attempt);
+        seconds += 15;
+    }
+    clock->setUTC(start);
+}
+
 void TestCameraState::testResetSequenceStatus()
 {
     Ekos::CameraState camera;

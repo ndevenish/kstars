@@ -31,6 +31,7 @@ class TestCameraState : public QObject
         void testTrackingLossAfterFlipAcceptance();
         void testFlipErrorAbortsOnce();
         void testFlipPossibleAfterError();
+        void testDisableRunningFlip();
         void testFlipNotCompleted_data();
         void testFlipNotCompleted();
         void cleanupTestCase();
@@ -531,6 +532,34 @@ void TestCameraState::testFlipPossibleAfterError()
     // A flip that is still due is requested again with the next update, as for any tracking mount
     flip->updateTelescopeCoord(target, ISD::Mount::PIER_WEST, dms(1.0));
     QCOMPARE(flip->getMeridianFlipMountState(), Flip::MOUNT_FLIP_WAITING);
+}
+
+// Capture must not stay in the flip state if flips are disabled while one is running
+void TestCameraState::testDisableRunningFlip()
+{
+    using Flip = Ekos::MeridianFlipState;
+    Options::setMinFlipDuration(20);
+
+    Ekos::CameraState camera;
+    auto flip = QSharedPointer<Flip>::create();
+    camera.setMeridianFlipState(flip);
+    flip->setMountConnected(true);
+    flip->setHasCaptureInterface(true);
+    flip->setEnabled(true);
+    flip->setMountParkStatus(ISD::PARK_UNPARKED);
+    flip->setMountStatus(ISD::Mount::MOUNT_TRACKING);
+    SkyPoint target(1.0, 30.0);
+    flip->setTargetPosition(&target);
+
+    for (int i = 0; i < 5 && flip->getMeridianFlipMountState() != Flip::MOUNT_FLIP_RUNNING; i++)
+        flip->updateTelescopeCoord(target, ISD::Mount::PIER_WEST, dms(1.0));
+    QCOMPARE(flip->getMeridianFlipMountState(), Flip::MOUNT_FLIP_RUNNING);
+    QCOMPARE(camera.getCaptureState(), Ekos::CAPTURE_MERIDIAN_FLIP);
+
+    flip->setEnabled(false);
+    QCOMPARE(flip->getMeridianFlipMountState(), Flip::MOUNT_FLIP_NONE);
+    QCOMPARE(flip->getMeridianFlipStage(), Flip::MF_NONE);
+    QCOMPARE(camera.getCaptureState(), Ekos::CAPTURE_IDLE);
 }
 
 void TestCameraState::testFlipNotCompleted_data()

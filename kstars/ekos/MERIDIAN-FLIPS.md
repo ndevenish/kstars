@@ -45,6 +45,10 @@ motion to finish, realigns if required, restores guiding if it was active
 and checks configured guide deviation limits. The normal pending-task
 checks handle refocusing before another light frame starts.
 
+If flips are disabled while one is running, Mount returns to
+`MOUNT_FLIP_NONE` and Capture leaves `CAPTURE_MERIDIAN_FLIP` without
+passing `MF_COMPLETED`.
+
 ## Source guide
 
 - [MeridianFlipState](manager/meridianflipstate.cpp) — planning, handover,
